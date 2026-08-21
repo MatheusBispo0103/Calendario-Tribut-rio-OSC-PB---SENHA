@@ -30,7 +30,7 @@
             --color-sintegra: #8a52ec; /* Violet 600 */
             --color-giam: #0891b2; /* Cyan 600 */
             --color-sped: #ff9239; /* Orange 600 */
-            --color-sped-contrib: #0aa5b9; /* Indigo 600 (Assumiu a cor do Home) */
+            --color-sped_contrib: #0aa5b9; /* Indigo 600 (Assumiu a cor do Home) */
             
             /* Categoria: Trabalho */
             --color-home: #066e0fcc; /* Green 100 (Verde Bebê) */
@@ -331,7 +331,7 @@
         .tag-folga { background-color: var(--color-folga); }
         .tag-ferias { background-color: var(--color-ferias); }
         .tag-sped { background-color: var(--color-sped); }
-        .tag-sped_contrib { background-color: var(--color-sped-contrib); color: white; }
+        .tag-sped_contrib { background-color: var(--color-sped_contrib); color: white; }
         .tag-feriado { background-color: var(--color-feriado); color: white; }
         .tag-conferencia { background-color: var(--color-conferencia); color: white; }
 
@@ -469,34 +469,21 @@
             overflow-y: auto;
         }
 
-        .form-group {
-            margin-bottom: 16px;
-            position: relative;
-        }
-
-        label {
-            display: block;
-            font-size: 0.875rem;
-            font-weight: 600;
-            margin-bottom: 6px;
-            color: var(--text-main);
-        }
-
         .type-grid {
             display: grid;
-            grid-template-columns: repeat(2, 1fr);
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
             gap: 8px;
-            margin-bottom: 16px;
+            margin-top: 10px;
+            margin-bottom: 20px;
         }
 
         .type-btn {
-            padding: 10px;
+            padding: 8px;
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: 6px;
             background: var(--bg-body);
-            cursor: pointer;
             font-size: 0.75rem;
-            font-weight: 600;
+            cursor: pointer;
             transition: all 0.2s;
             text-align: center;
             color: var(--text-main);
@@ -648,7 +635,7 @@
             <label for="loginUser">Usuário</label>
             <input type="text" id="loginUser" placeholder="Seu usuário">
         </div>
-        <div class="form-group">
+        <div class="form-group" style="position: relative;">
             <label for="loginPass">Senha</label>
             <input type="password" id="loginPass" placeholder="Sua senha">
             <button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPass')">👁️</button>
@@ -813,7 +800,7 @@
                 <div class="form-group">
                     <input type="text" id="newUserName" placeholder="Login" style="margin-bottom: 8px;">
                 </div>
-                <div class="form-group">
+                <div class="form-group" style="position: relative;">
                     <input type="password" id="newUserPass" placeholder="Senha" style="margin-bottom: 8px;">
                     <button type="button" class="password-toggle" onclick="togglePasswordVisibility('newUserPass')">👁️</button>
                 </div>
@@ -837,10 +824,49 @@
     </div>
 </div>
 
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { 
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, query, where 
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+import { 
+  getAuth, signInWithEmailAndPassword, signOut 
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyADfaYtVd6NR22qPsk3H123LA14d4TV_JY",
+  authDomain: "calendario-pb.firebaseapp.com",
+  projectId: "calendario-pb",
+  storageBucket: "calendario-pb.firebasestorage.app",
+  messagingSenderId: "70452003595",
+  appId: "1:70452003595:web:5deca11958e3a29b86980e"
+};
+
+const app = initializeApp(firebaseConfig);
+
+window.db = getFirestore(app);
+window.auth = getAuth(app);
+
+// Expor as funções do Firebase globalmente para serem usadas em outros scripts
+window.fs = {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  query,
+  where,
+  signInWithEmailAndPassword,
+  signOut
+};
+</script>
+
 <script>
     // ============ SISTEMA DE AUTENTICAÇÃO E PERMISSÕES ============
     
     let currentUser = null;
+
     const DEFAULT_MASTER = {
         username: 'MATHEUS',
         password: 'Charadas@1',
@@ -864,13 +890,36 @@
         document.getElementById('mainContent').style.display = 'none';
     }
 
-    function handleLogin() {
-        const userVal = document.getElementById('loginUser').value.trim();
-        const passVal = document.getElementById('loginPass').value;
-        const users = JSON.parse(localStorage.getItem('corp_calendar_users')) || [];
-        const found = users.find(u => u.username.toUpperCase() === userVal.toUpperCase() && u.password === passVal);
-        if (found) login(found);
-        else alert('Usuário ou senha incorretos.');
+    async function handleLogin() {
+    const userVal = document.getElementById('loginUser').value.trim();
+    const passVal = document.getElementById('loginPass').value;
+
+    try {
+        const q = window.fs.query(
+            window.fs.collection(window.db, "users"),
+            window.fs.where("username", "==", userVal.toUpperCase())
+        );
+
+        const snap = await window.fs.getDocs(q);
+
+        if (snap.empty) {
+            alert("Usuário ou senha incorretos.");
+            return;
+        }
+
+        const user = snap.docs[0].data();
+
+        if (user.password !== passVal) {
+            alert("Usuário ou senha incorretos.");
+            return;
+        }
+
+        login(user);
+
+    } catch (error) {
+        console.error(error);
+        alert("Erro ao realizar login.");
+    }
     }
 
     function accessAsGuest() { login({ username: 'Visitante', role: 'VISITANTE' }); }
@@ -972,7 +1021,32 @@
     let currentViewDate = new Date();
     let selectedDateStr = "";
     let selectedType = "";
-    let database = JSON.parse(localStorage.getItem('corp_calendar_db')) || { events: [], notes: {} };
+
+    let eventsCache = [];
+
+    let database = {
+        events: [],
+        notes: {}
+    };
+
+    async function loadEvents() {
+        try {
+            // Usar as funções expostas em window.fs
+            const snap = await window.fs.getDocs(window.fs.collection(window.db, "events"));
+
+            eventsCache = snap.docs.map(d => ({
+                id: d.id,
+                ...d.data()
+            }));
+
+            renderCalendar();
+            renderExistingEvents();
+
+        } catch (error) {
+            console.error("Erro ao carregar eventos do Firebase:", error);
+            alert("Erro ao carregar eventos. Verifique conexão com Firebase.");
+        }
+    }
 
     const feriados = ["01-01","16-02","17-02","18-02","03-04","21-04","01-05","04-06","24-06","02-07","07-09","12-10","02-11","15-11","20-11","08-12","25-12"];
     const feriadosFuncionais = ["02-07"];
@@ -1014,12 +1088,6 @@
         const [y, m, d] = dateStr.split('-');
         const fKey = `${d}-${m}`;
         return feriados.includes(fKey) && !feriadosFuncionais.includes(fKey);
-    }
-
-    function isFeriadoButFunctional(dateStr) {
-        const [y, m, d] = dateStr.split('-');
-        const fKey = `${d}-${m}`;
-        return feriadosFuncionais.includes(fKey);
     }
 
     function isWeekend(dateStr) {
@@ -1120,7 +1188,12 @@
         document.getElementById('notesMonthLabel').innerText = `${monthNames[currentViewDate.getMonth()]} ${currentViewDate.getFullYear()}`;
     }
 
-    function initCalendar() { loadTheme(); renderLegend(); renderCalendar(); }
+    async function initCalendar() {
+        loadTheme();
+        renderLegend();
+        await loadEvents();
+        renderCalendar();
+    }
 
     function renderLegend() {
         const cont = document.getElementById('legendContainer');
@@ -1182,7 +1255,7 @@
                     const tag = document.createElement('div');
                     tag.className = `event-tag tag-${ev.type.toLowerCase()}`; tag.innerText = ev.label; eventsCont.appendChild(tag);
                 });
-                database.events.filter(e => e.date === dateStr).forEach(ev => {
+                eventsCache.filter(e => e.date === dateStr).forEach(ev => {
                     const tag = document.createElement('div');
                     tag.className = `event-tag tag-${getTagClass(ev)}`;
                     let label = getSigla(ev);
@@ -1237,7 +1310,7 @@
     function renderExistingEvents() {
         const cont = document.getElementById('existingEvents');
         cont.innerHTML = '';
-        const dayEvents = database.events.filter(e => e.date === selectedDateStr);
+        const dayEvents = eventsCache.filter(e => e.date === selectedDateStr);
         if (dayEvents.length === 0) {
             cont.innerHTML = '<p style="font-size: 0.875rem; color: var(--text-muted);">Nenhum evento manual para este dia.</p>';
             return;
@@ -1266,55 +1339,61 @@
         else if (type === 'CONFERENCIA') document.getElementById('conferenciaGroup').style.display = 'block';
     }
 
-    function saveEvent() {
+    async function saveEvent() {
         if (!selectedType) { alert('Selecione um tipo de evento.'); return; }
-        const newEvent = { id: 'ev_' + Date.now(), date: selectedDateStr, type: selectedType };
-        if (selectedType === 'DECL') {
-            newEvent.subType = document.getElementById('declType').value;
-        } else if (selectedType === 'HOME' || selectedType === 'RM') {
-            newEvent.colab = document.getElementById('colabName').value.trim();
-            if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
-        } else if (selectedType === 'DAYOFF') {
-            newEvent.colab = document.getElementById('dayoffName').value.trim();
-            if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
-        } else if (selectedType === 'FOLGA') {
-            newEvent.colab = document.getElementById('folgaName').value.trim();
-            if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
-        } else if (selectedType === 'FERIAS') {
-            const start = document.getElementById('feriasStart').value;
-            const end = document.getElementById('feriasEnd').value;
-            const colab = document.getElementById('feriasColab').value.trim();
-            if (!start || !end || !colab) { alert('Preencha todos os campos de férias.'); return; }
-            addFeriasRange(start, end, colab);
+        try {
+            const newEvent = { date: selectedDateStr, type: selectedType };
+            
+            if (selectedType === 'DECL') {
+                newEvent.subType = document.getElementById('declType').value;
+            } else if (selectedType === 'HOME' || selectedType === 'RM') {
+                newEvent.colab = document.getElementById('colabName').value.trim();
+                if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
+            } else if (selectedType === 'DAYOFF') {
+                newEvent.colab = document.getElementById('dayoffName').value.trim();
+                if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
+            } else if (selectedType === 'FOLGA') {
+                newEvent.colab = document.getElementById('folgaName').value.trim();
+                if (!newEvent.colab) { alert('Informe o nome do colaborador.'); return; }
+            } else if (selectedType === 'FERIAS') {
+                const start = document.getElementById('feriasStart').value;
+                const end = document.getElementById('feriasEnd').value;
+                const colab = document.getElementById('feriasColab').value.trim();
+                if (!start || !end || !colab) { alert('Preencha todos os campos das férias.'); return; }
+                
+                let current = new Date(start + 'T00:00:00');
+                const last = new Date(end + 'T00:00:00');
+                while (current <= last) {
+                    const dStr = formatDate(current.getFullYear(), current.getMonth(), current.getDate());
+                    await window.fs.addDoc(window.fs.collection(window.db, "events"), { date: dStr, type: 'FERIAS', colab: colab });
+                    current.setDate(current.getDate() + 1);
+                }
+                await loadEvents();
+                closeModal();
+                return;
+            } else if (selectedType === 'CONFERENCIA') {
+                newEvent.description = document.getElementById('conferenciaName').value.trim();
+                if (!newEvent.description) { alert('Informe a descrição da conferência.'); return; }
+            }
+
+            await window.fs.addDoc(window.fs.collection(window.db, "events"), newEvent);
+            await loadEvents();
             closeModal();
-            return;
-        } else if (selectedType === 'CONFERENCIA') {
-            newEvent.description = document.getElementById('conferenciaName').value.trim();
-            if (!newEvent.description) { alert('Informe a descrição da conferência.'); return; }
+        } catch (error) {
+            console.error("Erro ao salvar evento:", error);
+            alert("Erro ao salvar evento no Firebase.");
         }
-        database.events.push(newEvent);
-        saveToLocalStorage();
-        renderCalendar();
-        closeModal();
     }
 
-    function addFeriasRange(startStr, endStr, colab) {
-        let current = new Date(startStr + 'T00:00:00');
-        const end = new Date(endStr + 'T00:00:00');
-        while (current <= end) {
-            const dateStr = formatDate(current.getFullYear(), current.getMonth(), current.getDate());
-            database.events.push({ id: 'ev_' + Date.now() + '_' + Math.random(), date: dateStr, type: 'FERIAS', colab: colab });
-            current.setDate(current.getDate() + 1);
+    async function deleteEvent(id) {
+        if (!confirm('Excluir este evento?')) return;
+        try {
+            await window.fs.deleteDoc(window.fs.doc(window.db, "events", id));
+            await loadEvents();
+        } catch (error) {
+            console.error("Erro ao excluir evento:", error);
+            alert("Erro ao excluir evento.");
         }
-        saveToLocalStorage();
-        renderCalendar();
-    }
-
-    function deleteEvent(id) {
-        database.events = database.events.filter(e => e.id !== id);
-        saveToLocalStorage();
-        renderCalendar();
-        renderExistingEvents();
     }
 
     function saveToLocalStorage() { localStorage.setItem('corp_calendar_db', JSON.stringify(database)); }
@@ -1347,10 +1426,10 @@
         return map[ev.type] || ev.type;
     }
 
-    // Initialize application
     window.onclick = (e) => {
         if (e.target.classList.contains('modal-overlay')) { closeModal(); closeAdminModal(); }
     };
+
     initAuth();
 </script>
 
